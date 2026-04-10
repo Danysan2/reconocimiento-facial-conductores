@@ -1,0 +1,374 @@
+================================================================
+  SISTEMA DE ALERTA PARA CONDUCTORES
+  Documentacion Tecnica del Proyecto
+================================================================
+  Institucion Educativa Tecnica Cristo Rey - Arauca, Colombia
+  Formacion SENA - Proyecto 2026
+
+  Integrantes:
+    - Any Valeria Speranza Ramirez
+    - Astrid Linet Carreno Parales
+    - David Santiago Bovelo Jaramillo
+================================================================
+
+
+----------------------------------------------------------------
+1. DESCRIPCION GENERAL DEL PROYECTO
+----------------------------------------------------------------
+
+Este sistema es un programa de computador que usa la camara web
+para monitorear el rostro de un conductor en tiempo real y detectar
+si se esta quedando dormido al volante.
+
+El programa analiza tres señales del cuerpo:
+  a) Si los ojos llevan mucho tiempo cerrados
+  b) Si el conductor esta bostezando
+  c) Si la cabeza esta inclinada o girada de forma peligrosa
+
+Cuando detecta alguna de estas señales, activa una alerta sonora
+(pitido) y muestra un mensaje de advertencia en pantalla.
+
+¿Por que es importante?
+La somnolencia al volante es una de las principales causas de
+accidentes de transito en Colombia. Los conductores de vehiculos
+de carga pesada (tractomulas) son los mas afectados porque manejan
+largas jornadas sin descanso adecuado.
+
+
+----------------------------------------------------------------
+2. GUIA DE USO PASO A PASO
+----------------------------------------------------------------
+
+ANTES DE INICIAR:
+  - Conectar la camara web al computador
+  - Instalar las librerias (ver archivo README.md)
+  - Asegurarse de tener buena iluminacion en el ambiente
+  - Posicionar la camara a la altura del rostro del conductor
+
+PARA INICIAR EL PROGRAMA:
+  Abrir el simbolo del sistema (CMD) y escribir:
+    python main.py
+
+EL PROGRAMA TIENE 3 FASES:
+
+  FASE 1 - PANTALLA DE BIENVENIDA:
+  - Aparece el nombre del instituto y el equipo
+  - Presione cualquier tecla para continuar
+
+  FASE 2 - CALIBRACION (10 segundos):
+  - El programa mide el EAR natural del conductor
+  - El conductor debe mirar directo a la camara con los ojos
+    bien abiertos durante 10 segundos
+  - El sistema calcula un umbral personalizado para esa persona
+  - Esto es muy importante: sin calibracion, el sistema podria
+    generar alertas falsas en personas con ojos pequeños o grandes
+
+  FASE 3 - MONITOREO CONTINUO:
+  - El programa corre indefinidamente mientras este abierto
+  - En pantalla se ve el video de la camara con indicadores
+  - Las alertas se activan automaticamente
+  - Para cerrar el programa: presionar la tecla Q
+
+ESTADOS QUE SE MUESTRAN EN PANTALLA:
+  - Verde "MONITOREANDO - CONDUCTOR ACTIVO": todo en orden
+  - Naranja "ADVERTENCIA - SIGNOS DE CANSANCIO": señales tempranas
+  - Naranja oscuro "ALERTA - CONDUCTOR SOMNOLIENTO": estado medio
+  - Rojo parpadeante "CRITICO - CONDUCTOR DORMIDO": emergencia
+
+
+----------------------------------------------------------------
+3. PARAMETROS DEL SISTEMA - COMO FUNCIONA CADA DETECCION
+----------------------------------------------------------------
+
+3.1 EAR - EYE ASPECT RATIO (Relacion de Aspecto del Ojo)
+----------------------------------------------------------
+
+El EAR es una medida matematica que indica que tan abierto esta
+el ojo. Se calcula usando 6 puntos de referencia en cada ojo
+que el programa detecta automaticamente con inteligencia artificial.
+
+Formula:
+  EAR = (distancia_vertical_1 + distancia_vertical_2)
+        / (2 x distancia_horizontal)
+
+  Donde:
+    - distancia_vertical_1 y 2: altura de la apertura del ojo
+    - distancia_horizontal: anchura del ojo
+
+¿Que significa cada valor?
+  - EAR entre 0.30 y 0.50: ojo bien abierto (estado normal)
+  - EAR entre 0.20 y 0.30: ojo entrecerrado o parpadeo
+  - EAR menor a 0.25:      ojo cerrado (puede ser sueño)
+
+UMBRAL PERSONALIZADO:
+El sistema no usa el mismo umbral para todos. Durante la calibracion
+mide el EAR natural del conductor (con ojos abiertos) y calcula:
+
+  Umbral personalizado = EAR_natural x 0.75
+
+Ejemplo:
+  Si una persona tiene EAR natural de 0.35:
+    Umbral = 0.35 x 0.75 = 0.262
+  Si otra persona tiene EAR natural de 0.28 (ojos mas pequeños):
+    Umbral = 0.28 x 0.75 = 0.210
+
+Esto hace que el sistema funcione correctamente para cualquier
+persona sin importar el tamaño de sus ojos.
+
+SUAVIZADO (Media Movil):
+Para evitar falsas alarmas por parpadeos rapidos, el sistema promedia
+el EAR de los ultimos 5 frames antes de decidir si hay alerta.
+Un parpadeo normal dura 0.15 segundos (unos 2 frames a 15 FPS),
+por lo que no activa la alerta. Un ojo cerrado por sueño dura
+mas de 3 segundos (45 frames) y si activa la alerta.
+
+
+3.2 PERCLOS - PORCENTAJE DE CIERRE DE OJOS
+-------------------------------------------
+
+PERCLOS significa "PERcentage of eyelid CLOSure" (en ingles) o
+"Porcentaje de Cierre del Parpado" en español.
+
+Es el INDICADOR CIENTIFICO MAS CONFIABLE para medir somnolencia
+al volante. Fue desarrollado por investigadores de la Universidad
+de Carnegie Mellon (EE.UU.) y es usado por empresas de transporte
+en todo el mundo.
+
+¿Como funciona?
+El sistema mira hacia atras en el tiempo: toma los ultimos 60
+segundos de conduccion y calcula que porcentaje de ese tiempo
+el conductor tuvo los ojos cerrados (EAR por debajo del umbral).
+
+  PERCLOS = (frames con ojos cerrados / total de frames) x 100%
+
+Ejemplo practico:
+  - Conductor activo: PERCLOS = 2% (solo parpadeos normales)
+  - Conductor somnoliento: PERCLOS = 12% a 15%
+  - Conductor dormido: PERCLOS > 15%
+
+¿Por que es mejor que solo medir el EAR del momento?
+Porque el PERCLOS acumula informacion a lo largo del tiempo.
+Un conductor puede abrir los ojos cuando siente el pitido, pero
+si lleva varios minutos con sueño, el PERCLOS lo registra aunque
+en este instante tenga los ojos abiertos.
+
+UMBRAL EN ESTE SISTEMA:
+  PERCLOS >= 15%: señal de peligro, contribuye al score de somnolencia
+
+El PERCLOS es uno de los componentes del INDICE DE SOMNOLENCIA.
+
+
+3.3 INDICE DE SOMNOLENCIA COMPUESTO (0 a 100)
+----------------------------------------------
+
+Es un numero del 0 al 100 que combina TODAS las señales del
+conductor en un unico puntaje. Se muestra en la barra de la
+pantalla como "Somnolencia".
+
+Como se calcula:
+
+  Score = (EAR_bajo x 40) + (PERCLOS x 35) + (bostezos x 15) + (inclinacion x 10)
+
+  Cada componente:
+    - EAR bajo (40%):   Que tan cerrados estan los ojos AHORA
+    - PERCLOS (35%):    Historial de ojos cerrados en los ultimos 60s
+    - Bostezos (15%):   Cuantos bostezos ha dado en la sesion (max 5)
+    - Inclinacion (10%): Si la cabeza esta caida o girada ahora mismo
+
+Interpretacion del puntaje:
+  0  a 29:  Verde  - ACTIVO, conductor en buen estado
+  30 a 59:  Naranja - CANSANCIO, señales tempranas de fatiga
+  60 a 79:  Naranja oscuro - SOMNOLIENTO, alerta moderada
+  80 a 100: Rojo   - DORMIDO, emergencia critica
+
+
+3.4 DETECCION DE BOSTEZOS (MAR)
+---------------------------------
+
+MAR = Mouth Aspect Ratio (Relacion de Aspecto de la Boca)
+
+Similar al EAR pero para la boca. Mide que tan abierta esta
+usando 4 puntos: arriba, abajo, izquierda y derecha de la boca.
+
+  MAR = distancia_vertical / distancia_horizontal
+
+Si MAR supera 0.60 durante 20 frames seguidos (aprox. 1.3 seg),
+se registra un bostezo.
+
+¿Por que es util?
+Los bostezos son señal temprana de cansancio. En conduccion normal
+una persona bosteza 1-2 veces por hora. Mas de 5 bostezos en
+una sesion indica fatiga acumulada significativa.
+
+
+3.5 DETECCION DE POSICION DE CABEZA
+-------------------------------------
+
+El sistema detecta DOS tipos de movimiento peligroso de cabeza:
+
+A) INCLINACION LATERAL (oreja hacia el hombro):
+   - Se mide el angulo entre los dos puntos de las sienes
+   - Si la cabeza se inclina mas de 20 grados durante 2 segundos
+     se activa la alerta
+   - El sistema tiene HISTERESIS: una vez activada, la alerta
+     no se desactiva hasta que el angulo baje de 12 grados.
+     Esto evita que el indicador parpadee cuando el angulo esta
+     justo en el limite.
+
+B) GIRO HORIZONTAL (mirar a los lados):
+   - Se mide la ASIMETRIA del rostro: cuando giramos la cabeza,
+     la nariz se desplaza hacia un lado y ya no queda centrada
+     entre las dos sienes.
+   - Si la asimetria supera 0.38 durante 2 segundos, se activa.
+   - Tambien tiene histeresis: desactiva cuando baja de 0.25.
+
+¿Por que detectar el giro?
+Cuando un conductor se queda dormido, la cabeza tiende a caer
+hacia un lado (inclinacion) o hacia adelante, lo que en camara
+se ve como un giro del rostro. Ambas señales combinadas hacen
+la deteccion mas robusta.
+
+
+3.6 SISTEMA DE ALERTAS ESCALONADO
+------------------------------------
+
+Las alertas tienen TRES NIVELES de intensidad:
+
+  Nivel 1 - ADVERTENCIA (score 30 a 59):
+    Pitido suave (700 Hz, 0.4 segundos)
+    Repeticion cada 5 segundos
+    Indicador naranja en pantalla
+
+  Nivel 2 - ALERTA (score 60 a 79):
+    Pitido moderado (1000 Hz, 0.8 segundos)
+    Repeticion cada 3 segundos
+    Indicador naranja oscuro en pantalla
+
+  Nivel 3 - CRITICO (score 80 a 100):
+    Pitido agudo y largo (1500 Hz, 1.2 segundos)
+    Repeticion cada 1.5 segundos
+    Pantalla roja parpadeante
+
+IMPORTANTE: El sistema de sonido corre en un hilo separado del
+video. Esto significa que el pitido nunca congela la imagen de
+la camara. El pitido continua hasta que el conductor abra los
+ojos y el score baje del umbral.
+
+
+----------------------------------------------------------------
+4. INDICADORES EN PANTALLA
+----------------------------------------------------------------
+
+PANEL SUPERIOR (estado general):
+  - Barra verde/naranja/roja con el mensaje de estado
+
+BARRA DE SOMNOLENCIA (esquina superior derecha):
+  - Barra de progreso del 0 al 100
+  - Cambia de color: verde -> naranja -> rojo
+
+PANEL DE METRICAS (esquina inferior izquierda):
+  - EAR: valor actual del ojo (suavizado)
+  - MAR: apertura de la boca
+  - Inclinacion: angulo de inclinacion lateral en grados
+  - Giro: asimetria de la nariz (0 = frente, 1 = perfil)
+  - PERCLOS: porcentaje de tiempo con ojos cerrados (60s)
+
+PANEL DE ESTADISTICAS (esquina inferior derecha):
+  - Sesion: tiempo transcurrido desde que inicio el monitoreo
+  - Alertas sueño: cuantas veces se activo la alerta de ojos
+  - Bostezos: cuantos bostezos unicos se detectaron
+  - Score max: el puntaje mas alto que alcanzo en la sesion
+
+LOG CSV:
+  Al terminar cada sesion, se guarda automaticamente un archivo
+  en la carpeta "logs/" con el nombre:
+    sesion_YYYYMMDD_HHMMSS.csv
+
+  Columnas del archivo:
+    timestamp, tiempo_sesion, ear_suavizado, perclos, score,
+    nivel, alerta_sueno, alerta_bostezo, alerta_inclinacion
+
+  Este archivo permite analizar despues cuales fueron los
+  momentos mas peligrosos del trayecto.
+
+
+----------------------------------------------------------------
+5. TECNOLOGIAS UTILIZADAS
+----------------------------------------------------------------
+
+PYTHON 3.10+
+  Lenguaje de programacion principal. Es gratuito, de codigo
+  abierto y ampliamente usado en inteligencia artificial y
+  ciencia de datos.
+
+MEDIAPIPE (Google)
+  Libreria de inteligencia artificial desarrollada por Google.
+  Detecta el rostro humano y 468 puntos de referencia (landmarks)
+  en la cara en tiempo real. El modelo fue entrenado con millones
+  de imagenes y funciona sin necesidad de internet.
+  Precision: detecta movimientos de menos de 1 milimetro en el ojo.
+
+OPENCV (Open Source Computer Vision)
+  Libreria para procesamiento de video en tiempo real. Permite:
+    - Capturar el video de la camara
+    - Mostrar el video en pantalla
+    - Dibujar texto y graficos sobre el video
+  Es la libreria de vision por computadora mas usada en el mundo.
+
+NUMPY
+  Libreria para calculos matematicos. Se usa para:
+    - Calcular el EAR y el MAR
+    - Generar el sonido del pitido matematicamente (onda sinusoidal)
+    - Calcular promedios y estadisticas
+
+SCIPY
+  Libreria cientifica. Se usa especificamente para calcular
+  distancias euclidianas entre los puntos del rostro de forma
+  eficiente (distancia entre dos puntos en el plano 2D).
+
+PYGAME
+  Libreria de audio y juegos. En este proyecto se usa solo para
+  reproducir el sonido del pitido, el cual se genera matematicamente
+  sin necesidad de archivos de audio externos.
+
+  El sonido se genera con esta formula:
+    onda = sin(2 x PI x frecuencia x tiempo)
+  Lo que produce una onda sinusoidal pura (tono limpio).
+
+THREADING (incluido en Python)
+  Permite correr el sonido en un "hilo" separado del video.
+  Sin esto, el sonido congela el video porque el computador
+  no puede hacer ambas cosas al mismo tiempo en el mismo hilo.
+
+ARQUITECTURA DEL PROYECTO:
+  El codigo esta dividido en 6 archivos con responsabilidades
+  separadas. Esto se llama "arquitectura modular":
+
+  config.py    -> Todos los numeros configurables del sistema
+  calibrador.py -> Calibracion personal del EAR al inicio
+  detector.py  -> Inteligencia artificial y calculo de metricas
+  sesion.py    -> Analisis historico, PERCLOS, score, log CSV
+  alertas.py   -> Interfaz visual y sistema de sonido
+  main.py      -> Punto de entrada, conecta todos los modulos
+
+
+----------------------------------------------------------------
+6. PRIVACIDAD Y SEGURIDAD
+----------------------------------------------------------------
+
+Este sistema fue diseñado con la privacidad del conductor como
+prioridad:
+
+  - NO guarda videos ni fotografias del conductor en ningun momento
+  - TODO el procesamiento ocurre en la memoria RAM del computador
+  - Cuando se cierra el programa, NO queda ninguna imagen grabada
+  - El unico archivo que se guarda es el LOG CSV, que contiene
+    solo numeros y marcas de tiempo, sin ningun dato personal
+    ni informacion que identifique al conductor
+  - El log se puede desactivar cambiando GUARDAR_LOG = False
+    en el archivo config.py
+
+
+================================================================
+  FIN DEL DOCUMENTO
+================================================================

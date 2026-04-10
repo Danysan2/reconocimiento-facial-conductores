@@ -1,0 +1,475 @@
+================================================================
+  SISTEMA DE ALERTA PARA CONDUCTORES
+  Explicacion del Codigo - 
+================================================================
+  Institucion Educativa Tecnica Cristo Rey - Arauca, Colombia
+  Formacion SENA - Proyecto 2026
+
+  Integrantes:
+    - Any Valeria Speranza Ramirez
+    - Astrid Linet Carreno Parales
+    - David Santiago Bovelo Jaramillo
+================================================================
+
+Este documento explica de forma sencilla que hace cada archivo
+de codigo del proyecto y por que se tomo cada decision tecnica.
+El proyecto esta dividido en 6 archivos .py, cada uno con una
+responsabilidad clara. A esto se le llama "arquitectura modular".
+
+
+================================================================
+ARCHIVO 1: config.py
+Proposito: Guardador de configuraciones
+================================================================
+
+Este es el archivo mas simple del proyecto pero uno de los mas
+importantes. No tiene ninguna logica ni calculos, solo guarda
+numeros y valores que el resto del sistema necesita.
+
+¿Por que hacerlo asi?
+Imaginemos que queremos cambiar el umbral de EAR de 0.25 a 0.22
+porque el sistema genera muchas falsas alarmas. Si ese numero
+estuviera escondido dentro del codigo de deteccion, habria que
+buscarlo entre cientos de lineas. Al tenerlo en config.py,
+cualquier persona puede cambiarlo en 2 segundos sin entender
+el resto del codigo.
+
+Lo mas relevante que contiene:
+
+  INDICE_CAMARA = 0
+    Le dice al programa cual camara usar. 0 es la primera camara
+    del computador. Si hay dos camaras, 1 seria la segunda.
+
+  FPS_OBJETIVO = 15
+    Frames por segundo. 15 significa que el programa analiza 15
+    fotografias por segundo. Mas FPS = mas precision pero mas
+    consumo del procesador. 15 es el balance ideal para un
+    computador escolar.
+
+  UMBRAL_EAR_DEFECTO = 0.25
+    Valor de referencia del EAR. Si el ojo mide menos de este
+    valor, se considera cerrado. Este valor se personaliza
+    durante la calibracion de cada conductor.
+
+  VENTANA_PERCLOS_SEGUNDOS = 60
+    El PERCLOS analiza los ultimos 60 segundos. Este numero
+    controla que tan largo es ese "historial".
+
+  SCORE_ADVERTENCIA = 30
+  SCORE_ALERTA = 60
+  SCORE_CRITICO = 80
+    Los tres niveles del indice de somnolencia. Si el puntaje
+    pasa de 30 suena el pitido suave. Si pasa de 60 el pitido
+    es mas fuerte. Si pasa de 80 es la alerta maxima.
+
+  PESO_EAR_BAJO = 40
+  PESO_PERCLOS = 35
+  PESO_BOSTEZOS = 15
+  PESO_INCLINACION = 10
+    Estos son los "pesos" de cada señal en el puntaje final.
+    Suman 100 en total. El EAR vale mas (40 puntos) porque es
+    la señal mas confiable. La inclinacion vale menos (10 puntos)
+    porque puede tener mas variaciones por movimiento normal.
+
+
+================================================================
+ARCHIVO 2: calibrador.py
+Proposito: Aprender como son los ojos de ESTE conductor
+================================================================
+
+Este archivo resuelve un problema real: no todos los ojos son
+iguales. Una persona de ojos grandes puede tener EAR de 0.40
+con los ojos abiertos. Una persona de ojos pequeños puede tener
+EAR de 0.28. Si usamos el mismo umbral para todos, el sistema
+generaria alertas falsas para unos y no detectaria el sueño
+en otros.
+
+La solucion: medir al conductor antes de empezar.
+
+La clase Calibrador funciona asi:
+
+  PASO 1 - Recoleccion de muestras:
+    Durante 10 segundos, el metodo agregar_muestra() recibe el
+    valor de EAR de cada frame y lo guarda en una lista.
+    Solo guarda muestras donde el EAR es mayor a 0.20, para
+    descartar los parpadeos que ocurran durante la calibracion.
+
+  PASO 2 - Calculo del umbral:
+    Al terminar los 10 segundos, el metodo finalizar() calcula:
+
+      ear_base = promedio de todas las muestras guardadas
+      umbral_personalizado = ear_base x 0.75
+
+    El 0.75 significa: "si el ojo cae al 75% de su apertura
+    normal, consideramos que esta cerrandose por sueño".
+
+    Ejemplo real con numeros:
+      Conductor A (ojos grandes): ear_base = 0.38
+        Umbral = 0.38 x 0.75 = 0.285
+
+      Conductor B (ojos pequeños): ear_base = 0.27
+        Umbral = 0.27 x 0.75 = 0.202
+
+    Con esto, cada conductor tiene su propio umbral.
+
+  PASO 3 - Dibujar la pantalla de calibracion:
+    El metodo dibujar_pantalla_calibracion() dibuja sobre el
+    video de la camara una barra de progreso que muestra
+    cuanto tiempo queda, cuantas muestras se han recopilado,
+    y las instrucciones para el conductor.
+
+
+================================================================
+ARCHIVO 3: detector.py
+Proposito: El cerebro del sistema - detectar señales de sueño
+================================================================
+
+Este es el archivo mas importante del proyecto. Aqui vive la
+logica de inteligencia artificial y todos los calculos matematicos.
+
+COMO FUNCIONA MEDIAPIPE:
+  Al iniciar, el programa carga un modelo de IA de Google llamado
+  FaceLandmarker. Este modelo fue entrenado con millones de
+  fotografias de rostros humanos y aprendio a identificar 468
+  puntos exactos en cualquier cara (ojos, nariz, boca, contorno).
+
+  Cada vez que llega un frame de la camara, el modelo analiza
+  la imagen y devuelve las coordenadas (x, y) de esos 468 puntos
+  en menos de 30 milisegundos. A estos puntos se les llama
+  "landmarks" (puntos de referencia).
+
+LA CLASE DetectorSueno TIENE ESTOS METODOS PRINCIPALES:
+
+  procesar_frame(frame):
+    Es el metodo central. Recibe una imagen de la camara y
+    devuelve un diccionario con todos los resultados:
+    ear_crudo, mar, angulo_cabeza, asimetria_giro,
+    alerta_sueno, alerta_bostezo, alerta_inclinacion.
+
+    Primero convierte la imagen de BGR (formato OpenCV) a RGB
+    (formato que MediaPipe entiende), ejecuta el modelo de IA,
+    extrae los puntos y llama a cada metodo de calculo.
+
+  _calcular_ear(puntos, indices):
+    Recibe 6 puntos del ojo y aplica la formula del EAR:
+
+      EAR = (distancia(p2,p6) + distancia(p3,p5))
+            / (2 x distancia(p1,p4))
+
+    p1 y p4 son las esquinas horizontales del ojo.
+    p2, p3, p5 y p6 son puntos verticales de los parpados.
+    Cuando el ojo esta abierto, las distancias verticales son
+    grandes. Cuando el ojo se cierra, se vuelven casi cero.
+    La division por la distancia horizontal normaliza el resultado
+    para que no importe si el conductor esta cerca o lejos de
+    la camara.
+
+    Se calcula para el ojo izquierdo y el derecho por separado
+    y luego se promedian para mayor estabilidad.
+
+  _calcular_mar(puntos, indices):
+    Identica logica que el EAR pero para la boca.
+    Usa 4 puntos: arriba, abajo, izquierda y derecha de la boca.
+    Un MAR alto = boca muy abierta = posible bostezo.
+
+  _calcular_angulo_cabeza(puntos, idx_izq, idx_der):
+    Mide la inclinacion lateral de la cabeza.
+    Toma los puntos de las dos sienes y calcula el angulo
+    que forma la linea entre ellas respecto a la horizontal.
+    Usa la funcion arctan2 de trigonometria:
+
+      angulo = arctan(diferencia_vertical / diferencia_horizontal)
+
+    Si la cabeza esta recta: angulo = 0 grados.
+    Si la cabeza cae hacia un lado: angulo sube.
+    Umbral de alerta: 20 grados.
+
+  _calcular_asimetria_giro(puntos):
+    Detecta cuando el conductor gira la cabeza (mira a los lados).
+    Cuando la cabeza esta de frente, la nariz queda exactamente
+    en el centro entre las dos sienes.
+    Cuando la cabeza gira, la nariz se desplaza hacia un lado.
+
+    La formula mide esa asimetria:
+      dist_izq = distancia horizontal de la nariz a la sien izquierda
+      dist_der = distancia horizontal de la nariz a la sien derecha
+      asimetria = |dist_izq - dist_der| / (dist_izq + dist_der)
+
+    Resultado entre 0 (frente) y 1 (perfil completo).
+    Umbral de alerta: 0.38
+
+  _evaluar_sueno(ear) / _evaluar_bostezo(mar):
+    Estos metodos no activan la alerta en el primer frame donde
+    se detecta algo sospechoso. Llevan un contador de frames
+    consecutivos. Solo activan la alerta cuando el contador
+    llega a 45 frames (3 segundos). Esto evita falsas alarmas
+    por parpadeos normales o movimientos bruscos momentaneos.
+
+  _evaluar_inclinacion(angulo) / _evaluar_giro(asimetria):
+    Estos metodos tienen HISTERESIS, que es un concepto de
+    electronica aplicado aqui:
+
+    Sin histeresis: si el umbral es 20 grados, el indicador
+    se activa a 20.1 grados y se desactiva a 19.9 grados.
+    Resultado: el indicador parpadea constantemente cuando
+    el valor esta cerca del umbral.
+
+    Con histeresis: el indicador se ACTIVA cuando el angulo
+    supera 20 grados (umbral alto). Pero solo se DESACTIVA
+    cuando el angulo baja de 12 grados (umbral bajo).
+    Resultado: el indicador permanece estable sin parpadeo.
+
+    Esto se logra con una variable _inclinacion_activa que
+    recuerda si ya estaba activa o no, y usa un umbral diferente
+    para activar y desactivar.
+
+
+================================================================
+ARCHIVO 4: sesion.py
+Proposito: Memoria del sistema - recordar lo que paso antes
+================================================================
+
+Mientras detector.py mira el momento presente, sesion.py
+mira el pasado. Guarda el historial de la sesion y calcula
+metricas que requieren tiempo para ser significativas.
+
+La clase AnalizadorSesion recibe los datos de cada frame y
+mantiene varios "buffers" (memorias circulares) con el historial.
+
+SUAVIZADO DEL EAR (Media Movil):
+  El EAR de un solo frame puede tener ruido (variaciones por
+  iluminacion, movimiento rapido, pixeles ruidosos).
+  Para reducir ese ruido, el sistema guarda los ultimos 5
+  valores de EAR y devuelve su promedio.
+
+  Se usa un "deque" (cola de doble extremo) con tamaño maximo 5.
+  Cuando llega el frame 6, el mas antiguo sale automaticamente.
+  El promedio de los 5 valores da un EAR mucho mas estable
+  que el valor crudo de un solo frame.
+
+PERCLOS:
+  Se usa otro deque, pero mucho mas grande: guarda los ultimos
+  60 segundos x 15 frames/segundo = 900 posiciones.
+
+  En cada frame, se guarda un 1 si los ojos estaban cerrados
+  o un 0 si estaban abiertos.
+
+  PERCLOS = suma de todos los "1" en el deque / tamaño del deque
+
+  Cuando el deque esta lleno (despues de 60 segundos), cada nuevo
+  frame expulsa al mas antiguo. Asi siempre se calcula sobre los
+  ultimos 60 segundos exactamente, sin importar cuanto tiempo
+  lleve el conductor manejando.
+
+CALCULO DEL SCORE:
+  El metodo _calcular_score() combina EAR, PERCLOS, bostezos
+  e inclinacion en un numero del 0 al 100 usando los pesos
+  definidos en config.py.
+
+  Para el EAR: normaliza cuanto por debajo del umbral esta el
+  valor. Si el EAR esta justo en el umbral, aporta 0. Si el
+  ojo esta completamente cerrado (EAR = 0), aporta el maximo.
+
+  Para el PERCLOS: normaliza respecto al umbral de 15%.
+  Si PERCLOS = 0%, aporta 0. Si PERCLOS = 15% o mas, aporta el maximo.
+
+  Para los bostezos: satura en 5 bostezos. De 1 a 5 bostezos
+  el aporte crece linealmente. Mas de 5 bostezos da lo mismo.
+
+CONTEO DE EVENTOS UNICOS:
+  Un problema clasico: si la alerta de sueño dura 10 segundos
+  (150 frames), ¿contamos 150 alertas o solo 1?
+  Contamos 1, porque es un solo evento continuo.
+
+  Se logra con la variable _alerta_sueno_activa:
+    - Si la alerta pasa de False a True: evento nuevo, sumar 1
+    - Si la alerta sigue en True: mismo evento, no sumar
+    - Si la alerta vuelve a False: evento terminado, reiniciar
+
+LOG CSV:
+  El metodo _escribir_log() guarda una fila en el archivo CSV
+  cada 1 segundo (no cada frame, para no llenar el disco).
+  Usa datetime para el timestamp y csv.writer para el formato.
+  El archivo se abre al inicio y se cierra limpiamente al final
+  con el metodo cerrar() para no perder datos.
+
+
+================================================================
+ARCHIVO 5: alertas.py
+Proposito: Lo que ve y escucha el conductor
+================================================================
+
+Este archivo controla todo lo que se muestra en pantalla y
+el sistema de sonido. Esta dividido en dos grandes secciones.
+
+SECCION DE SONIDO:
+
+  El sonido se genera matematicamente con numpy, sin necesidad
+  de archivos de audio externos.
+
+  La formula de una onda sinusoidal pura (tono limpio) es:
+    onda = sin(2 x PI x frecuencia x tiempo)
+
+  Con 44100 muestras por segundo (estandar de audio) y la
+  frecuencia deseada (700 Hz suave, 1000 Hz normal, 1500 Hz agudo),
+  se genera un array de numeros que representa el sonido.
+  Pygame lo reproduce como audio.
+
+  PROBLEMA RESUELTO - Sonido en hilo separado:
+    En Python, cuando una funcion "suena" (toca el audio),
+    el programa se detiene en esa linea hasta que el sonido
+    termina. Esto congela el video de la camara.
+
+    La solucion es threading: crear un "hilo" (thread) es como
+    crear un mini-programa paralelo dentro del mismo programa.
+    El hilo de sonido corre independientemente del hilo principal
+    que maneja el video. Ambos corren al mismo tiempo.
+
+    La clase threading.Event() se usa como señal de comunicacion:
+      _detener_sonido.set()   -> le dice al hilo que pare
+      _detener_sonido.clear() -> limpia la señal (puede correr)
+      _detener_sonido.wait(timeout=3) -> el hilo espera 3 segundos
+                                         o hasta que llegue la señal
+
+  ALERTAS ESCALONADAS:
+    El metodo actualizar_nivel() recibe el nivel actual ("ok",
+    "advertencia", "alerta", "critico") y solo reinicia el hilo
+    si el nivel CAMBIO. Si el nivel es el mismo, el hilo sigue
+    corriendo sin interrupcion.
+
+SECCION VISUAL:
+
+  dibujar_estado() es el metodo principal que dibuja todo sobre
+  el frame de video. Llama a varios sub-metodos:
+
+  _dibujar_alerta_visual():
+    Crea un rectangulo de color semitransparente sobre el frame.
+    La transparencia se logra con cv2.addWeighted():
+      frame_final = frame_original x 0.45 + rectangulo x 0.55
+    Esto mezcla las dos imagenes en proporcion para que el
+    rectangulo se vea semitransparente.
+
+    El parpadeo se logra con un contador de frames:
+      cada 10 frames, la variable _parpadeo_visible cambia entre
+      True y False. Cuando es False, no dibuja el fondo rojo.
+      A 15 FPS, 10 frames = 0.67 segundos de ciclo de parpadeo.
+
+  _dibujar_score():
+    La barra de somnolencia es un rectangulo relleno cuyo ancho
+    es proporcional al score:
+      relleno = ancho_barra x (score / 100)
+    El color cambia segun el rango del score usando condicionales.
+
+  _dibujar_indicadores() y _dibujar_estadisticas():
+    Usan cv2.putText() para escribir texto sobre el video.
+    Los colores cambian segun si el valor supera o no el umbral,
+    dando retroalimentacion visual inmediata al usuario.
+
+
+================================================================
+ARCHIVO 6: main.py
+Proposito: El director de orquesta - conecta todo
+================================================================
+
+main.py no hace calculos ni dibuja cosas. Su trabajo es crear
+todos los demas modulos y coordinar el flujo del programa.
+
+INICIALIZAR_VENTANA():
+  Crea la ventana de OpenCV con cv2.WINDOW_NORMAL, que permite
+  al usuario redimensionarla libremente. Luego la fija a
+  1600x900 pixeles como tamaño inicial.
+
+MOSTRAR_BIENVENIDA():
+  Crea una imagen negra de 1600x900 con numpy (np.zeros) y
+  dibuja encima todo el texto de presentacion.
+  cv2.waitKey(0) espera indefinidamente hasta que el usuario
+  presione cualquier tecla.
+
+FASE_CALIBRACION():
+  Corre un bucle durante 10 segundos.
+  En cada iteracion:
+    1. Lee un frame de la camara
+    2. Lo espejea (cv2.flip) para que sea mas intuitivo
+    3. Lo pasa por detector.py para obtener el EAR
+    4. Si hay rostro, agrega la muestra al calibrador
+    5. Dibuja la pantalla de calibracion encima del frame
+    6. Muestra el frame en pantalla
+    7. Verifica si el usuario presiono Q para cancelar
+
+EL BUCLE PRINCIPAL (while True):
+  El corazon del programa. Corre aproximadamente 15 veces
+  por segundo (controlado por calcular_pausa_fps).
+
+  En cada iteracion hace exactamente esto en orden:
+    1. Leer frame de la camara
+    2. Espejear el frame
+    3. Detectar rostro y calcular EAR, MAR, angulo, giro
+    4. Actualizar el analizador de sesion con los nuevos datos
+    5. Re-detectar usando el EAR ya suavizado (mas preciso)
+    6. Determinar el nivel de sonido:
+         Si hay alerta fisica pero el score dice "ok",
+         forzar "advertencia" para que el pitido si suene.
+         Esto soluciona el caso de la inclinacion: pesa solo 10
+         puntos, nunca llega sola a 30. Sin este ajuste, el
+         pitido no sonaria cuando hay inclinacion como unica señal.
+    7. Activar o detener el sonido segun el nivel
+    8. Dibujar toda la interfaz sobre el frame
+    9. Mostrar el frame en pantalla
+    10. Esperar el tiempo necesario para 15 FPS
+    11. Verificar si el usuario presiono Q
+
+CALCULAR_PAUSA_FPS():
+  Para mantener exactamente 15 FPS, el programa mide cuanto
+  tiempo tardo en procesar el frame. Si tardo 40 milisegundos
+  y el objetivo es 66 ms (1/15), espera 26 ms mas.
+  Si tardo mas de 66 ms, espera solo 1 ms (no puede ir mas lento).
+  Esto evita que el programa consuma el 100% del procesador.
+
+AL CERRAR:
+  Se ejecuta una secuencia de limpieza:
+    1. Detener el hilo de sonido
+    2. Mostrar resumen en consola
+    3. Cerrar el archivo CSV (guardar y cerrar limpiamente)
+    4. Liberar MediaPipe (cerrar el modelo de IA)
+    5. Liberar la camara (devolver el acceso al sistema)
+    6. Cerrar todas las ventanas de OpenCV
+
+
+================================================================
+RESUMEN TECNICO - LO MAS IMPORTANTE
+================================================================
+
+1. INTELIGENCIA ARTIFICIAL:
+   El sistema usa un modelo de IA pre-entrenado de Google
+   (MediaPipe FaceLandmarker) que detecta 468 puntos del rostro
+   en tiempo real. No se "programo" la IA, se usa un modelo ya
+   entrenado y se aplican calculos matematicos sobre sus resultados.
+
+2. MATEMATICA CLAVE:
+   - EAR y MAR: ratios de distancias euclidianas
+   - PERCLOS: promedio en ventana deslizante (rolling average)
+   - Score: suma ponderada de multiples señales
+   - Angulo de cabeza: trigonometria con arctan2
+   - Giro de cabeza: asimetria de distancias
+
+3. PROGRAMACION CONCURRENTE:
+   El sonido corre en un hilo separado (threading) para no
+   bloquear el procesamiento de video.
+
+4. PATRON DE DISEÑO:
+   Arquitectura modular con separacion de responsabilidades.
+   Cada archivo tiene una sola funcion clara. Esto facilita
+   mantener, mejorar y entender el codigo.
+
+5. HISTERESIS:
+   Tecnica de electronica aplicada al software para evitar
+   comportamiento inestable (parpadeo) en los indicadores cuando
+   los valores estan cerca del umbral de activacion.
+
+6. PRIVACIDAD POR DISEÑO:
+   El sistema procesa todo en RAM y no guarda imagenes,
+   solo metricas numericas anonimas en el CSV.
+
+================================================================
+  FIN DEL DOCUMENTO
+================================================================

@@ -1,0 +1,306 @@
+================================================================
+  SISTEMA DE ALERTA PARA CONDUCTORES
+  Mejoras Futuras, Implementacion en Camiones e
+  Impacto Social en Colombia
+================================================================
+  Institucion Educativa Tecnica Cristo Rey - Arauca, Colombia
+  Formacion SENA - Proyecto 2026
+================================================================
+
+
+----------------------------------------------------------------
+PARTE 1: IMPACTO EN COLOMBIA - ¿POR QUE ESTE PROYECTO IMPORTA?
+----------------------------------------------------------------
+
+EL PROBLEMA REAL EN COLOMBIA
+------------------------------
+
+La somnolencia al volante es una crisis silenciosa en Colombia.
+Segun el Instituto Nacional de Medicina Legal y Ciencias Forenses,
+los accidentes de transito son la segunda causa de muerte violenta
+en el pais, y el factor humano (descuido, sueño, cansancio)
+esta presente en mas del 80% de los casos.
+
+SEMANA SANTA 2026 - UNA SEMANA TRAGICA
+----------------------------------------
+
+La Semana Santa es tradicionalmente uno de los periodos mas
+peligrosos del año en las carreteras colombianas:
+
+  - Miles de vehiculos de carga pesada aprovechan la temporada
+    para hacer recorridos largos mientras la demanda sube.
+  - Los conductores de tractomulas suelen manejar 12 a 16 horas
+    seguidas para cumplir con los pedidos.
+  - Las familias se movilizan masivamente por carretera.
+  - La combinacion de estos factores convierte las carreteras
+    en lugares de alto riesgo.
+
+En la Semana Santa de 2026, Colombia registro un alto numero de
+accidentes graves en rutas como la Troncal del Magdalena,
+la via Bogota-Medellin y en los Llanos Orientales (region de Arauca),
+muchos de ellos protagonizados por conductores de carga que
+llevaban horas al volante sin descanso.
+
+El rio Arauca, la via Arauca-Bogota y las rutas que conectan
+los departamentos de los Llanos con el interior del pais son
+especialmente peligrosas por ser recorridos de mas de 12 horas
+que los conductores hacen de un solo tiron.
+
+¿CUANTO CUESTA UNO DE ESTOS ACCIDENTES A COLOMBIA?
+----------------------------------------------------
+
+Cada accidente de transito grave tiene un costo que va mucho
+mas alla de lo humano:
+
+  - Costo promedio de un accidente fatal: $2.500.000.000 pesos
+    (segun metodologia del DANE, incluyendo perdida de vida
+     productiva, atencion medica, daños materiales y procesos judiciales)
+
+  - Colombia pierde aproximadamente $25 billones de pesos al año
+    por accidentes de transito (Banco Mundial, 2023)
+
+  - En los Llanos Orientales, un accidente que bloquee la via
+    principal puede generar perdidas de mas de $500 millones en
+    comercio por dia de cierre de carretera
+
+UN SISTEMA COMO ESTE PODRIA PREVENIR MUCHOS DE ESOS ACCIDENTES
+----------------------------------------------------------------
+
+Si este sistema estuviera instalado en las tractomulas que
+circulan por las carreteras colombianas:
+
+  - Detectaria la fatiga antes de que el conductor pierda el
+    control, dando entre 3 y 10 segundos de margen de reaccion
+  - Alertaria al conductor para que detenerse en un lugar seguro
+  - Generaria un historial de la sesion que podria ser revisado
+    por las empresas transportadoras para garantizar que sus
+    conductores descansen adecuadamente
+  - Salvaria vidas no solo del conductor, sino de los demas
+    usuarios de la via
+
+
+----------------------------------------------------------------
+PARTE 2: MEJORAS PARA IMPLEMENTAR EN CAMIONES Y TRACTOMULAS
+----------------------------------------------------------------
+
+El sistema actual funciona en un computador con camara web,
+lo cual es un prototipo de laboratorio. Para implementarlo
+en vehiculos reales de carga pesada se necesitan las siguientes
+mejoras y adaptaciones:
+
+2.1 HARDWARE RECOMENDADO PARA UN VEHICULO REAL
+-----------------------------------------------
+
+CAMARA:
+  - Usar una camara infrarroja (IR) en lugar de camara normal
+  - Las camaras IR funcionan en la oscuridad y de noche
+  - Modelo recomendado: Camara IP con vision nocturna
+    tipo HIKVISION DS-2CD1143G2-I o similar
+  - Precio aproximado en Colombia: $150.000 a $400.000 pesos
+  - Ubicacion en el vehiculo: en el tablero de instrumentos
+    apuntando al rostro del conductor, a 50-80 cm de distancia
+
+COMPUTADOR DE BORDO:
+  - En vez de un portatil, usar una minicomputadora embebida
+  - Opciones recomendadas:
+    a) Raspberry Pi 5 (aprox. $350.000 COP): bajo costo,
+       suficiente para el procesamiento a 15 FPS
+    b) NVIDIA Jetson Nano (aprox. $800.000 COP): mas potente,
+       soporta modelos de IA mas avanzados
+  - Se conecta a la bateria del vehiculo a traves del puerto
+    de 12V o 24V del tablero
+
+ALERTA SONORA:
+  - Conectar el sistema al radio del vehiculo o a un parlante
+    independiente para que el pitido sea mas fuerte
+  - En tractomulas el ruido del motor es alto, por lo que
+    se recomienda tambien una luz LED roja en el campo visual
+    del conductor que parpadee cuando hay alerta
+
+FUENTE DE ALIMENTACION:
+  - El sistema debe conectarse al sistema electrico del vehiculo
+  - Agregar un supercondensador o bateria pequeña de respaldo
+    para que el sistema no se reinicie cuando el conductor
+    arranca o apaga el motor
+
+2.2 MEJORAS DE SOFTWARE PARA CAMIONES
+---------------------------------------
+
+DETECCION NOCTURNA:
+  Con camara infrarroja, el sistema puede funcionar de noche.
+  Se necesita ajustar el preprocesamiento de imagen para
+  manejar imagenes en escala de grises con mejor contraste.
+
+  Cambio en el codigo (config.py):
+    MODO_NOCTURNO = True
+    CONTRASTE_IR  = 1.8  # Aumentar contraste para camara IR
+
+ALARMA AL DESPACHADOR:
+  En empresas de transporte, el sistema podria enviar una alerta
+  por GPS al despachador cuando el conductor este en estado critico.
+  Se usaria una conexion de datos movil (chip SIM) y una API
+  de mensajeria como Telegram Bot o correo electronico automatico.
+
+REGISTRO GPS:
+  Agregar la ubicacion geografica al log CSV junto con el score
+  de somnolencia. Esto permite identificar en que tramos de la
+  carretera los conductores tienen mas sueño (curvas peligrosas,
+  horas de la madrugada, despues de las comidas).
+
+MODO DE DESCANSO OBLIGATORIO:
+  Si el score permanece en nivel CRITICO por mas de 30 segundos
+  continuos, el sistema podria activar una señal que alerte al
+  vehiculo de seguimiento o bloquee (en futuros vehiculos
+  conectados) el acelerador hasta que el conductor se detenga.
+
+ADAPTACION A MULTIPLES CONDUCTORES:
+  Los camiones frecuentemente tienen dos conductores que se
+  turnan. El sistema podria guardar el perfil de calibracion
+  de cada conductor y cargarlo automaticamente al inicio del
+  turno, sin necesidad de recalibrar cada vez.
+
+DETECTOR DE DISTRACCIONES:
+  Ademas del sueño, detectar si el conductor esta mirando el
+  celular. Se puede medir cuanto tiempo los ojos apuntan hacia
+  abajo (fuera del area de la carretera) en lugar de al frente.
+
+2.3 INSTALACION FISICA EN LA CABINA DE UN CAMION
+--------------------------------------------------
+
+Paso 1 - Posicion de la camara:
+  La camara debe quedar frente al conductor, centrada respecto
+  a su rostro. La distancia ideal es 50 a 80 centimetros.
+  Se puede instalar en:
+    a) El tablero de instrumentos (posicion mas comun)
+    b) El techo de la cabina, apuntando hacia abajo
+    c) El parasol (visera), apuntando hacia el conductor
+
+Paso 2 - Angulo correcto:
+  La camara debe capturar el rostro completo incluyendo la
+  frente y el menton. Si la camara esta muy arriba solo captura
+  el techo del sombrero. Si esta muy abajo captura solo el cuello.
+  Para ajustar: correr el programa y verificar que se vean los
+  468 puntos faciales correctamente en la pantalla.
+
+Paso 3 - Iluminacion:
+  Si se usa camara normal (no IR), instalar dos luces LED blancas
+  tenues apuntando al rostro del conductor. El brillo no debe
+  molestar pero si debe iluminar el rostro homogeneamente.
+  Si se usa camara IR, las luces LED deben ser infrarrojas
+  (invisibles para el ojo humano pero visibles para la camara).
+
+Paso 4 - Pantalla:
+  Instalar una pequeña pantalla (tablet o monitor de 7 pulgadas)
+  en el tablero donde el conductor pueda ver su estado en
+  tiempo real sin distraerse de la carretera.
+
+Paso 5 - Calibracion inicial:
+  Antes del primer viaje, el conductor debe hacer la calibracion
+  de 10 segundos con el vehiculo detenido y en un lugar iluminado.
+  Esta calibracion solo se hace una vez por conductor.
+
+
+2.4 MARCO LEGAL EN COLOMBIA
+-----------------------------
+
+En Colombia, la Ley 769 de 2002 (Codigo Nacional de Transito)
+y el Decreto 1079 de 2015 (Reglamento del Sector Transporte)
+establecen que los conductores de carga pesada:
+
+  - No pueden manejar mas de 5 horas continuas sin un descanso
+    de al menos 30 minutos
+  - No pueden acumular mas de 10 horas de conduccion en un dia
+  - Las empresas transportadoras son responsables de garantizar
+    el descanso de sus conductores
+
+Un sistema como este, instalado en tractomulas, ayudaria a las
+empresas a cumplir con la ley y evitar multas, ademas de
+proteger a sus conductores y a los demas usuarios de la via.
+
+Entidades que podrian financiar o requerir este sistema:
+  - Ministerio de Transporte de Colombia
+  - Superintendencia de Transporte
+  - Empresas como Saferbo, Coordinadora, Servientrega
+  - SENA: podria convertirse en kit educativo para conductores
+
+
+----------------------------------------------------------------
+PARTE 3: POSIBLES MEJORAS TECNICAS ADICIONALES
+----------------------------------------------------------------
+
+Las siguientes mejoras son viables con mas tiempo de desarrollo
+y podrian convertir este prototipo en un producto comercial:
+
+MEJORA 1 - DETECCION DE MICRO-SUEÑOS
+  Un micro-sueño dura entre 1 y 30 segundos. El conductor no
+  lo nota porque el cerebro lo "oculta". Son extremadamente
+  peligrosos porque en 3 segundos a 90 km/h un vehiculo recorre
+  75 metros sin control.
+
+  Como implementarlo:
+    Guardar el historial de EAR de los ultimos 30 segundos
+    y detectar caidas bruscas (el ojo se cierra rapido,
+    como un apagon, en lugar de cerrarse gradualmente).
+
+MEJORA 2 - FRECUENCIA DE PARPADEO
+  Una persona descansada parpadea entre 12 y 20 veces por minuto.
+  Cuando hay sueño, primero disminuye (se esfuerza por no cerrar
+  los ojos) y luego los parpadeos se vuelven mas lentos y largos.
+  Contar parpadeos por minuto agrega una señal mas al sistema.
+
+MEJORA 3 - DETECCION DE CABEZA CAIDA HACIA ADELANTE
+  Cuando un conductor se duerme completamente, la cabeza cae
+  hacia adelante (el menton se acerca al pecho). Esto se puede
+  detectar midiendo la distancia entre la nariz y el menton
+  en relacion con el tamaño total de la cara.
+
+MEJORA 4 - MODELO DE IA ENTRENADO ESPECIFICAMENTE
+  Los modelos actuales (MediaPipe) son generales. Un modelo
+  entrenado especificamente con imagenes de conductores de
+  tractomulas en condiciones de Colombia (luz de los Llanos,
+  sol directo, gorras, bigotes) seria mucho mas preciso.
+  Esto requiere recolectar datos y entrenar la red neuronal,
+  lo cual es un proyecto de varios meses pero totalmente viable
+  con apoyo del SENA o una universidad.
+
+MEJORA 5 - APP MOVIL PARA EL DESPACHADOR
+  Una aplicacion de celular que reciba en tiempo real el score
+  de somnolencia de todos los conductores de la flota en un
+  mapa. El despachador veria en rojo los camiones cuyos
+  conductores esten somnolientos y podria llamarlos de inmediato.
+
+MEJORA 6 - INTEGRACION CON VELOCIMETRO Y GPS
+  Si el conductor esta a 80 km/h con score critico, el peligro
+  es mucho mayor que si esta a 30 km/h en una via recta.
+  Cruzar la velocidad con el score de somnolencia permitiria
+  calcular el "riesgo real" del momento.
+
+
+----------------------------------------------------------------
+PARTE 4: COMPARACION CON SISTEMAS EXISTENTES EN EL MERCADO
+----------------------------------------------------------------
+
+Existen sistemas comerciales similares en el mercado mundial:
+
+Mobileye (Israel):
+  Precio: $2.500 a $5.000 USD por vehiculo (~$10 a $20 millones COP)
+  Capacidades: deteccion de sueño, distracciones y colision
+  Disponible en Colombia: solo para flotas grandes
+
+DriveSense / Guardian:
+  Precio: $1.200 USD anuales por vehiculo (~$5 millones COP/año)
+  Requiere suscripcion mensual al servicio en la nube
+
+Nuestro prototipo:
+  Costo de hardware: $80.000 a $350.000 COP (camara + minicomputadora)
+  Costo de software: $0 (codigo abierto)
+  Sin suscripcion ni costos recurrentes
+
+La diferencia de costo es de 30 a 60 veces menor que las soluciones
+comerciales, lo que hace este sistema accesible para pequeñas
+empresas transportadoras y conductores independientes de Colombia.
+
+
+================================================================
+  FIN DEL DOCUMENTO
+================================================================
